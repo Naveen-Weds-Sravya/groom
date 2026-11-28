@@ -93,6 +93,8 @@ main{position:relative;z-index:2}
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .in{width:100%;flex:none;padding:2.6rem 1.9rem 4.4rem;display:flex;flex-direction:column;align-items:center;transform-origin:50% 50%}
 .in > * + *{margin-top:12px}
+.in{transition:transform .9s cubic-bezier(.22,.8,.24,1)}
+#date .clock.fade{opacity:0!important;transition:opacity .35s ease!important}
 #top .in{padding-top:7rem}
 #top .in > * + *{margin-top:1rem}
 .a{opacity:0;transform:translateY(26px);filter:blur(7px);transition:opacity 1.2s ease,transform 1.4s cubic-bezier(.2,.7,.2,1),filter 1.2s ease;transition-delay:calc(var(--i,0) * .16s)}
@@ -705,16 +707,26 @@ main{position:relative;z-index:2}
     for (var i = 0; i < cards.length; i++) if (cards[i].textContent !== str[i]){ cards[i].textContent = str[i]; if (!reduce && playing){ cards[i].classList.remove('f'); void cards[i].offsetWidth; cards[i].classList.add('f'); } }
     $('ampm').textContent = h < 12 ? 'AM' : 'PM'; }
   function pose(p){ stage.style.setProperty('--t', (1 - p).toFixed(4)); meter.style.transform = 'scaleX(' + p.toFixed(4) + ')'; }
-  var seqT = [];
+  var seqT = [], settling = false, growTy = 0, growS = 1;
   function later(fn, ms){ seqT.push(setTimeout(fn, ms)); }
-  function finish(ms){ doneT = setTimeout(function(){ dateSc.classList.add('done'); clock.classList.remove('hit'); fitAll(); hold(false); setTimeout(fitAll, 1000); }, reduce ? 0 : ms); }
+  function settle(){ var r = $('ritual');
+    if (reduce){ dateSc.classList.add('done'); clock.classList.remove('hit'); fitAll(); hold(false); return; }
+    clock.classList.add('fade');
+    later(function(){ var top0 = r.offsetTop, ty0 = growTy, s0 = growS;
+      settling = true; dateSc.classList.add('done'); clock.classList.remove('hit'); fitAll();
+      var top1 = r.offsetTop;
+      r.style.transition = 'none'; r.style.transform = 'translateY(' + (top0 + ty0 - top1).toFixed(1) + 'px) scale(' + s0.toFixed(4) + ')'; void r.offsetWidth;
+      r.style.transition = 'transform 1.4s cubic-bezier(.22,.8,.24,1), opacity 1.1s ease'; r.style.transform = 'none';
+      clock.classList.remove('fade'); hold(false);
+      later(function(){ settling = false; r.style.transition = ''; fitAll(); }, 1500); }, 400); }
+  function finish(ms){ doneT = setTimeout(settle, reduce ? 0 : ms); }
   function arrived(){ playing = false; played = true; showClock(target); pose(1); clock.classList.remove('run'); stage.classList.remove('ff');
     if (now() >= target){ finish(6500); celebrate(); return; }
     if (!reduce){ clock.classList.add('hit'); party(); }
     finish(7200); }
   /* the jeelakarra-bellam: after the clock reaches 8:59 the hands come down onto each other's heads */
-  function lower(){ var t0 = null, DUR = 2400; stage.classList.add('ff');
-    requestAnimationFrame(function step(ts){ if (t0 === null) t0 = ts; var k = Math.min(1, (ts - t0) / DUR), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  function lower(){ var t0 = null, DUR = 2700; stage.classList.add('ff');
+    requestAnimationFrame(function step(ts){ if (t0 === null) t0 = ts; var k = Math.min(1, (ts - t0) / DUR), e = (1 - Math.cos(Math.PI * k)) / 2;
       pose(e); if (k < 1) requestAnimationFrame(step); else arrived(); }); }
   function runClock(){ if (playing || played || !opened) return; var from = target - 5000;
     if (reduce){ dateSc.classList.add('st2', 'st3'); arrived(); return; }
@@ -727,7 +739,7 @@ main{position:relative;z-index:2}
     }, 2700); }
   /* watch the muhurtham again */
   function replay(){ if (playing) return; seqT.forEach(clearTimeout); seqT = []; clearTimeout(doneT);
-    dateSc.classList.remove('done', 'st2', 'st3', 'on'); clock.classList.remove('hit', 'run'); stage.classList.add('ff'); pose(0); showClock(target - 5000); grow();
+    settling = false; var rr = $('ritual'); rr.style.transition = ''; dateSc.classList.remove('done', 'st2', 'st3', 'on'); clock.classList.remove('hit', 'run', 'fade'); stage.classList.add('ff'); pose(0); showClock(target - 5000); grow();
     played = false; void dateSc.offsetWidth;
     setTimeout(function(){ dateSc.classList.add('on'); runClock(); }, 450); }
   $('replay').addEventListener('click', replay);
@@ -823,11 +835,11 @@ main{position:relative;z-index:2}
       if (h > H) el.style.transform = 'scale(' + (H / h).toFixed(4) + ')'; } grow(); }
   /* until the clock reaches 8:59 the couple is enlarged into the space where the countdown will appear */
   function grow(){ var r = $('ritual'), inn = r.parentNode; if (!r) return;
-    if (dateSc.classList.contains('done') || reduce){ r.style.transform = 'none'; return; }
+    if (dateSc.classList.contains('done') || reduce){ if (!settling) r.style.transform = 'none'; growTy = 0; growS = 1; return; }
     var fs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, m = /scale\(([\d.]+)/.exec(inn.style.transform), k = m ? parseFloat(m[1]) : 1;
     var free = inn.offsetHeight - 4.9 * fs - r.offsetTop, rw = r.offsetWidth, rh = r.offsetHeight;
     var s = Math.max(1, Math.min(1.9, innerWidth * .985 / k / rw, free / rh)), ty = Math.max(0, (free - rh * s) / 2);
-    r.style.transform = 'translateY(' + ty.toFixed(1) + 'px) scale(' + s.toFixed(4) + ')'; }
+    growTy = ty; growS = s; r.style.transform = 'translateY(' + ty.toFixed(1) + 'px) scale(' + s.toFixed(4) + ')'; }
   fitAll(); addEventListener('load', fitAll); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
 
   /* ---- swipe hint: shows that there is more below, and moves on when tapped ---- */
